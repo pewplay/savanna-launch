@@ -1,25 +1,21 @@
 {
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Savanna Launch",
-  "description": "Fire a little explorer from a cannon and bounce off hippos, elephants and rhinos in this free distance game you play in your browser.",
-  "about": "Savanna Launch is a cannon distance game set on the African plains. Pull back to set the angle and power, fire, and watch your little explorer fly over the grass. Every hippo you land on bounces you back into the sky, an elephant gives you a huge trunk blast and a charging rhino pushes you forward at full speed.\n\nNot everything helps: monkeys in the acacia trees grab you as you pass and mud pools stop you dead. Two boosts per launch let you clear a mud pool or reach the next hippo, so timing them is half the game.\n\nPlay solo to beat your best distance, or challenge a friend: three launches each on the same savanna, on one device or online, and the longest total wins.",
-  "howToPlay": "Drag back from anywhere on the screen to aim, then let go to fire the cannon. In the air, tap or press Space to boost, twice per launch. Hippos, elephants and rhinos send you further; monkeys and mud slow you down. In a match each player has three launches and the longest total distance wins.",
+  "description": "Two taps to fire the cannon, flap to stay up and bounce off hippos, crocodiles and zebras in this free distance game in your browser.",
+  "about": "Savanna Launch is a cannon distance game set on the African plains. The cannon swings up and down: tap to lock the angle, then tap again to stop the power bar and fire your little explorer across the grass.\n\nIn the air, tap to flap your arms and stay up a little longer. Flapping uses energy, and every animal you bounce off fills it up again. Hippos, crocodiles, zebras, ostriches and snakes send you on your way, while elephants stop you with a bonk, monkeys grab you from the treetops and mud ends the run. Watch out for vultures: they can carry you off, unless you flap free or land right on their back.\n\nPlay solo to beat your best distance, or challenge a friend: three launches each on the same savanna, on one device or online.",
+  "howToPlay": "Tap once to stop the swinging cannon at the angle you want, then tap again to stop the power bar and fire. In the air, tap to flap your arms; bouncing off animals refills your energy. Elephants, monkeys and mud slow you down, and if a vulture grabs you, flap three times to break free. In a match each player has three launches and the longest total wins.",
   "controls": [
     {
-      "input": "Drag and release",
-      "action": "Aim and fire the cannon"
+      "input": "Tap / Click / Space",
+      "action": "Stop the angle, then the power, to fire"
     },
     {
-      "input": "↑ ↓ / ← →",
-      "action": "Change angle and power"
+      "input": "Tap / Click / Space in the air",
+      "action": "Flap your arms"
     },
     {
-      "input": "Space / Enter",
-      "action": "Fire, then boost in the air"
-    },
-    {
-      "input": "Tap / BOOST button",
-      "action": "Boost in the air (2 per launch)"
+      "input": "FLAP button (touch)",
+      "action": "Flap your arms"
     },
     {
       "input": "Esc / P",
@@ -27,10 +23,10 @@
     }
   ],
   "tips": [
-    "A flat angle around 35–45 degrees with full power usually goes furthest.",
-    "Save one boost to hop over a mud pool when you start rolling.",
-    "Landing on a hippo after a high arc gives the biggest bounce.",
-    "Monkeys only grab you inside the treetop, so boost early to fly over them."
+    "An angle around 35–45 degrees with a nearly full power bar usually goes furthest.",
+    "Flap when you start to fall, not on the way up: each flap gives more lift then.",
+    "Every bounce on an animal refills your energy, so chain hippos, zebras and ostriches.",
+    "Caught by a vulture? Flap three times quickly to break free with a big bounce."
   ],
   "faq": [
     {
@@ -39,11 +35,11 @@
     },
     {
       "question": "Can I play Savanna Launch on a phone or tablet?",
-      "answer": "Yes. Drag back on the screen to aim and let go to fire; while flying, tap the screen or the BOOST button. It works in portrait and landscape."
+      "answer": "Yes. Tap the screen to stop the angle and the power, then tap or use the FLAP button to flap in the air. It works in portrait and landscape."
     },
     {
       "question": "Why did my explorer stop so early?",
-      "answer": "You probably landed in a mud pool or got grabbed by a monkey in a tree. Use your two boosts to fly over them."
+      "answer": "You probably bumped into an elephant, got grabbed by a monkey in a tree or landed in mud. Flap to fly over them, and bounce off animals to refill your energy."
     },
     {
       "question": "Can I play Savanna Launch online with a friend?",
@@ -51,7 +47,7 @@
     },
     {
       "question": "Can two players play on the same device?",
-      "answer": "Yes. In 2 players you pass the device after each launch. There are no separate controls to share: each player aims and boosts on their own turn."
+      "answer": "Yes. In 2 players you take turns: after each launch you pass the device and the other player aims and flaps on their own turn."
     }
   ],
   "category": "Casual",

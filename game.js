@@ -1,17 +1,19 @@
 'use strict';
 /* Savanna Launch by PewPlay — original cannon distance game.
-   A little explorer is fired from a cannon across the savanna: hippos bounce you up,
-   elephants blast you with their trunk, rhinos charge you forward, monkeys grab you
-   and mud stops you. Two boosts per launch.
+   Two taps to fire: the first stops the swinging cannon angle, the second stops the
+   power bar. In the air, tap to flap your arms (stamina, refilled by every bounce).
+   Animals walk and run around the savanna: hippos, crocodiles, zebras, ostriches and
+   snakes bounce you on; elephants and monkeys stop you, mud ends the run, and a vulture
+   can carry you off unless you flap free (or land on its back for a big bounce).
    Modes: Solo (best distance), 2 players on one device, Online (common lobby).
-   The flight is a fixed-step simulation that uses only + - * / and sqrt after the
-   launch (no trig, no randomness), so the same launch replays identically on the
-   rival's screen. Online: the host picks the match seed (shared state); each player
-   sends his own launch (velocity, boost ticks, distance) as an event; the distance
-   reported by the launcher is the official one. */
+   The flight is a fixed-step simulation that uses only + - * / after the launch (no
+   trig, no randomness; animals move on integer-tick paths), so the same launch replays
+   identically on the rival's screen. Online: the host picks the match seed (shared
+   state); each player sends his own launch (velocity, flap ticks, distance) as an event;
+   the distance reported by the launcher is the official one. */
 (function () {
   var GAME_ID = 'savanna-launch';
-  var ROUNDS = 3, BOOSTS = 2;
+  var ROUNDS = 3;
   var DT = 1 / 120, MAX_TICKS = 120 * 45;
   var G = 980, R = 18, UNIT = 10;              // world units; 10 units = 1 m
   var MUZZLE = { x: 96, y: 66 }, START_X = 96;
@@ -75,7 +77,8 @@
     grab: function () { tone(900, 0.08, 'square', 0.05, 700); tone(760, 0.1, 'square', 0.05, 520, 0.09); },
     splat: function () { noise(0.3, 0.22, 300); },
     thud: function () { tone(90, 0.12, 'sine', 0.12, 60); },
-    boost: function () { noise(0.25, 0.14, 2400); tone(300, 0.25, 'triangle', 0.06, 900); },
+    flap: function () { noise(0.12, 0.1, 1800); tone(420, 0.1, 'triangle', 0.04, 620); },
+    snap: function () { tone(180, 0.08, 'square', 0.08, 90); tone(160, 0.08, 'square', 0.07, 80, 0.09); },
     win: function () { [523, 659, 784, 1046].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.1, null, i * 0.13); }); }
   };
 
@@ -84,95 +87,135 @@
     light: { sky1: '#8fd3f4', sky2: '#fde7b0', sun: '#ffd166', far: '#ebc897', far2: '#b9935f', tree: '#5b6f2f', trunk: '#6b4a2b',
       grass: '#d9ad4f', ground: '#c98b3c', ground2: '#c0833a', ink: '#2a2418', label: 'rgba(42,30,12,.72)',
       p: ['#2f6fd6', '#e8772e'], helmet: '#d8c08a', helmet2: '#b89a5c', wood: '#7a4a2b', iron: '#3b3f46', wheel: '#4a2f1c',
-      hippo: '#8a7ba8', hippo2: '#6f6090', ele: '#9aa1aa', ele2: '#7d858f', rhino: '#a59a8c', rhino2: '#857a6c', monkey: '#8b5a2b', mud: '#6b4a2b', mud2: '#5a3d22', pond: '#6fb6d8', marker: '#fff8ea' },
+      hippo: '#8a7ba8', hippo2: '#6f6090', ele: '#9aa1aa', ele2: '#7d858f', rhino: '#a59a8c', rhino2: '#857a6c', monkey: '#8b5a2b', mud: '#6b4a2b', mud2: '#5a3d22', pond: '#6fb6d8', marker: '#fff8ea',
+      croc: '#5f8a3a', croc2: '#4a6e2c', zebra: '#f6f3ee', ostrich: '#2f2b2b', snake: '#6a9a3a', vulture: '#6b4a35', vultureHead: '#e8b3a8' },
     dark: { sky1: '#1b1f3b', sky2: '#7a4a5f', sun: '#f3c677', far: '#4a3a58', far2: '#3c2f4a', tree: '#2f3a22', trunk: '#3d2a1a',
       grass: '#8a6a32', ground: '#6b4c26', ground2: '#654723', ink: '#f4efe6', label: 'rgba(12,10,20,.72)',
       p: ['#5b95f0', '#f08f4c'], helmet: '#d8c08a', helmet2: '#a88a50', wood: '#8a5a33', iron: '#2a2d33', wheel: '#3a2414',
-      hippo: '#7b6c99', hippo2: '#5f5280', ele: '#868d96', ele2: '#6b727b', rhino: '#8f8576', rhino2: '#726858', monkey: '#7a4c24', mud: '#4a321c', mud2: '#3a2614', pond: '#3f7fa3', marker: '#f4ecdf' }
+      hippo: '#7b6c99', hippo2: '#5f5280', ele: '#868d96', ele2: '#6b727b', rhino: '#8f8576', rhino2: '#726858', monkey: '#7a4c24', mud: '#4a321c', mud2: '#3a2614', pond: '#3f7fa3', marker: '#f4ecdf',
+      croc: '#4f7a30', croc2: '#3d6024', zebra: '#e9e5de', ostrich: '#1f1c1c', snake: '#5a8a2e', vulture: '#5a3d2b', vultureHead: '#d9a196' }
   };
   var theme = (window.PewPlayTheme && PewPlayTheme.get()) || 'light';
   window.addEventListener('pewplay-theme', function (e) { theme = e.detail || theme; });
 
   /* ---------- world (same seed -> same savanna on every screen) ---------- */
   function rng(seed) { var a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  // w/h = body size; speed (units/s) and range (units) for animals that walk or run back and forth
   var KINDS = {
-    hippo:    { w: 150, h: 64 },
-    elephant: { w: 168, h: 118 },
-    rhino:    { w: 140, h: 66 },
-    monkey:   { w: 130, h: 250 },   // acacia with a monkey; the canopy is the grab zone
-    mud:      { w: 190, h: 0 }
+    hippo:    { w: 150, h: 64,  bounce: true },
+    croc:     { w: 200, h: 30,  bounce: true },
+    zebra:    { w: 120, h: 84,  bounce: true, speed: 70,  range: 240 },
+    ostrich:  { w: 66,  h: 112, bounce: true, speed: 150, range: 360 },
+    snake:    { w: 96,  h: 14,  bounce: true, speed: 30,  range: 80 },
+    elephant: { w: 168, h: 118, speed: 22, range: 120 },
+    monkey:   { w: 130, h: 250 },            // acacia with a monkey; the treetop is the grab zone
+    mud:      { w: 190, h: 0 },
+    vulture:  { w: 96,  h: 34, air: true, speed: 140, range: 420 }
   };
+  var WEIGHTS = [['hippo', 20], ['croc', 12], ['zebra', 13], ['ostrich', 10], ['snake', 7], ['elephant', 11], ['monkey', 10], ['mud', 8], ['vulture', 12]];
   function makeWorld(seed) {
-    var r = rng(seed), list = [], x = 900, id = 0;
+    var r = rng(seed), list = [], x = 900, id = 0, total = 0;
+    WEIGHTS.forEach(function (w) { total += w[1]; });
     while (x < 90000) {
-      var p = r(), kind;
+      var kind;
       if (list.length === 0) kind = 'hippo';
-      else if (p < 0.32) kind = 'hippo';
-      else if (p < 0.47) kind = 'rhino';
-      else if (p < 0.58) kind = 'elephant';
-      else if (p < 0.8) kind = 'monkey';
-      else kind = 'mud';
-      var a = { id: id++, kind: kind, x: Math.round(x), w: KINDS[kind].w, h: KINDS[kind].h };
+      else { var p = r() * total; for (var i = 0; i < WEIGHTS.length; i++) { p -= WEIGHTS[i][1]; if (p < 0) { kind = WEIGHTS[i][0]; break; } } kind = kind || 'hippo'; }
+      var K = KINDS[kind];
+      var a = { id: id++, kind: kind, x: Math.round(x), w: K.w, h: K.h, speed: K.speed || 0, range: K.range || 0, off: Math.floor(r() * 4000) };
       if (kind === 'monkey') { a.ch = 200 + Math.round(r() * 70); a.cw = 74; }
+      if (kind === 'vulture') a.alt = 210 + Math.round(r() * 190);
       list.push(a);
       x += 420 + r() * 820 + (x > 20000 ? 200 : 0);
     }
     return list;
   }
+  // position along its back-and-forth path at a given tick (integer maths only: identical everywhere)
+  function animalX(a, tick) {
+    if (!a.speed) return a.x;
+    var period = Math.round(2 * a.range / a.speed * 120);
+    var ph = (tick + a.off) % period, half = period / 2;
+    var d = (ph < half ? ph : period - ph) / half * a.range;      // 0..range..0
+    return a.x - a.range / 2 + d;
+  }
+  function animalDir(a, tick) {
+    if (!a.speed) return -1;
+    var period = Math.round(2 * a.range / a.speed * 120);
+    return (tick + a.off) % period < period / 2 ? 1 : -1;
+  }
 
   /* ---------- flight simulation (deterministic) ---------- */
+  var STAMINA = 100, FLAP_COST = 14, REFILL = 30, GRAB_TICKS = 150, ESCAPE_FLAPS = 3;
   function newSim(world, vx, vy) {
-    return { world: world, x: MUZZLE.x, y: MUZZLE.y, vx: vx, vy: vy, tick: 0, boosts: BOOSTS, boostTicks: [],
-      used: {}, ai: 0, done: false, ground: false, spin: 0, events: [] };
+    return { world: world, x: MUZZLE.x, y: MUZZLE.y, vx: vx, vy: vy, tick: 0, stamina: STAMINA, flapTicks: [],
+      used: {}, ai: 0, done: false, ground: false, spin: 0, events: [], grab: null, flapT: 0 };
   }
   function velocity(angleDeg, power) {
     var a = angleDeg * Math.PI / 180, v = V_MIN + (V_MAX - V_MIN) * power;
     return { vx: Math.round(Math.cos(a) * v * 1000) / 1000, vy: Math.round(Math.sin(a) * v * 1000) / 1000 };
   }
-  function simBoost(s) {
-    if (s.done || s.boosts <= 0 || s.ground) return false;
-    s.boosts--; s.boostTicks.push(s.tick);
-    s.vy = (s.vy > 0 ? s.vy * 0.5 : 0) + 540;
-    s.vx += 90;
-    s.events.push({ t: 'boost', x: s.x, y: s.y });
+  // flap the arms: a small lift, paid with stamina; held by a vulture, three flaps break free
+  function simFlap(s) {
+    if (s.done || s.ground || s.stamina < FLAP_COST) return false;
+    s.stamina -= FLAP_COST; s.flapTicks.push(s.tick); s.flapT = 18;
+    if (s.grab) {
+      s.grab.flaps++;
+      if (s.grab.flaps >= ESCAPE_FLAPS) {
+        s.events.push({ t: 'escape', x: s.x, y: s.y, a: s.grab.id });
+        s.grab = null; s.vy = 760; s.vx += 90;
+      }
+      return true;
+    }
+    s.vy = s.vy < 0 ? s.vy * 0.35 + 300 : s.vy + 300;
+    if (s.vy > 560) s.vy = 560;
+    s.vx += 14;
+    s.events.push({ t: 'flap', x: s.x, y: s.y });
     return true;
   }
   function simStep(s) {
     if (s.done) return;
     s.tick++;
+    if (s.flapT > 0) s.flapT--;
+    if (s.grab) {                                    // carried by a vulture
+      s.grab.t++;
+      s.vx = 300; s.vy = 0; s.x += s.vx * DT;
+      s.y += (s.grab.alt - 30 - s.y) * 0.05;
+      if (s.grab.t >= GRAB_TICKS) { s.events.push({ t: 'drop', x: s.x, y: s.y, a: s.grab.id }); s.grab = null; s.vx = 160; s.vy = -40; }
+      return;
+    }
     s.vy -= G * DT;
-    s.vx -= s.vx * 0.018 * DT;                      // light air drag
+    s.vx -= s.vx * 0.018 * DT;                       // light air drag
     s.x += s.vx * DT; s.y += s.vy * DT;
-    s.spin += s.vx * DT / R;
+    s.spin += (s.ground ? s.vx / R : s.vx / R * 0.6) * DT;
     var W = s.world;
-    while (s.ai < W.length && W[s.ai].x + 120 < s.x) s.ai++;
-    for (var i = s.ai; i < W.length && W[i].x - 120 < s.x; i++) hitAnimal(s, W[i]);
-    if (s.y <= R) {                                  // ground
+    while (s.ai < W.length && W[s.ai].x + W[s.ai].range + 160 < s.x) s.ai++;
+    for (var i = s.ai; i < W.length && W[i].x - W[i].range - 160 < s.x; i++) { hitAnimal(s, W[i]); if (s.grab) return; }
+    if (s.y <= R) {                                  // ground: tumble, bounce, roll
       s.y = R;
       var inMud = false;
-      for (var j = Math.max(0, s.ai - 1); j < W.length && W[j].x - 120 < s.x; j++) {
+      for (var j = Math.max(0, s.ai - 1); j < W.length && W[j].x - 160 < s.x; j++) {
         var m = W[j];
         if (m.kind === 'mud' && s.x > m.x - m.w / 2 && s.x < m.x + m.w / 2) inMud = true;
       }
       if (inMud) {
         if (!s.used['mud' + s.ai]) { s.used['mud' + s.ai] = 1; s.events.push({ t: 'mud', x: s.x, y: 0 }); }
         s.vx *= 0.2; s.vy = 0; s.ground = true;
-      } else if (s.vy < -150) {
+      } else if (s.vy < -140) {
         s.events.push({ t: 'bump', x: s.x, y: 0, v: -s.vy });
-        s.vy = -s.vy * 0.46;
-        s.vx *= 0.84;
+        s.vy = -s.vy * 0.5;
+        s.vx *= 0.86;
         s.ground = false;
       } else {
         s.vy = 0; s.ground = true;
-        var dec = 420 * DT;                            // rolling friction
+        var dec = 300 * DT;                          // rolling friction
         s.vx = s.vx > dec ? s.vx - dec : 0;
       }
     } else s.ground = false;
     if ((s.ground && s.vx < 4) || s.tick >= MAX_TICKS) { s.done = true; s.vx = 0; s.vy = 0; }
   }
+  function refill(s) { s.stamina = s.stamina + REFILL > STAMINA ? STAMINA : s.stamina + REFILL; }
   function hitAnimal(s, a) {
     if (s.used[a.id] || a.kind === 'mud') return;
-    var dx = s.x - a.x;
+    var ax = animalX(a, s.tick), dx = s.x - ax;
     if (a.kind === 'monkey') {
       var cy = a.ch, inCanopy = dx > -a.cw && dx < a.cw && s.y > cy - 26 - R && s.y < cy + 26 + R;
       if (!inCanopy) return;
@@ -181,28 +224,37 @@
       s.events.push({ t: 'grab', x: s.x, y: s.y, a: a.id });
       return;
     }
+    if (a.kind === 'vulture') {
+      if (dx < -a.w / 2 - R || dx > a.w / 2 + R || s.y < a.alt - a.h - R || s.y > a.alt + a.h) return;
+      s.used[a.id] = 1;
+      if (s.vy < 0 && s.y > a.alt + 4) {              // landed on its back from above: bounce
+        s.vy = 720; s.vx += 80; refill(s);
+        s.events.push({ t: 'back', x: s.x, y: s.y, a: a.id });
+      } else {                                        // caught in its claws
+        s.grab = { id: a.id, t: 0, flaps: 0, alt: a.alt };
+        s.events.push({ t: 'carry', x: s.x, y: s.y, a: a.id });
+      }
+      return;
+    }
     if (dx < -a.w / 2 - R * 0.5 || dx > a.w / 2 + R * 0.5) return;
     if (s.y - R > a.h || s.vy > 0 && s.y - R > a.h * 0.6) return;
     s.used[a.id] = 1;
     s.y = a.h + R;
-    if (a.kind === 'hippo') {
-      var up = s.vy < 0 ? -s.vy * 0.88 : 0; s.vy = up > 640 ? up : 640; s.vx = s.vx * 1.03 + 50;
-      s.events.push({ t: 'boing', x: s.x, y: s.y, a: a.id });
-    } else if (a.kind === 'elephant') {
-      s.vy = 860; s.vx = (s.vx > 720 ? s.vx : 720) + 160;
-      s.events.push({ t: 'trunk', x: s.x, y: s.y, a: a.id });
-    } else if (a.kind === 'rhino') {
-      s.vx += 420; s.vy = s.vy > 280 ? s.vy : 280;
-      s.events.push({ t: 'charge', x: s.x, y: s.y, a: a.id });
-    }
+    var down = s.vy < 0 ? -s.vy : 0;
+    if (a.kind === 'hippo') { s.vy = down * 0.88 > 640 ? down * 0.88 : 640; s.vx = s.vx * 1.03 + 50; refill(s); s.events.push({ t: 'boing', x: s.x, y: s.y, a: a.id }); }
+    else if (a.kind === 'croc') { s.vy = down * 0.7 > 470 ? down * 0.7 : 470; s.vx += 90; refill(s); s.events.push({ t: 'snap', x: s.x, y: s.y, a: a.id }); }
+    else if (a.kind === 'zebra') { s.vy = down * 0.75 > 500 ? down * 0.75 : 500; s.vx += 150; refill(s); s.events.push({ t: 'zebra', x: s.x, y: s.y, a: a.id }); }
+    else if (a.kind === 'ostrich') { s.vy = down * 0.9 > 780 ? down * 0.9 : 780; s.vx += 60; refill(s); s.events.push({ t: 'ostrich', x: s.x, y: s.y, a: a.id }); }
+    else if (a.kind === 'snake') { s.vy = 380; s.vx *= 0.96; refill(s); s.events.push({ t: 'snake', x: s.x, y: s.y, a: a.id }); }
+    else if (a.kind === 'elephant') { s.vx *= 0.15; s.vy = 240; s.events.push({ t: 'bonk', x: s.x, y: s.y, a: a.id }); }
     s.ground = false;
   }
   function simDistance(s) { return Math.max(0, (s.x - START_X) / UNIT); }
-  // full replay (used to check a received launch and by tests)
-  function replay(world, vx, vy, boostTicks) {
+  // full replay (used by tests)
+  function replay(world, vx, vy, flapTicks) {
     var s = newSim(world, vx, vy), bi = 0;
     while (!s.done) {
-      while (bi < boostTicks.length && boostTicks[bi] === s.tick) { simBoost(s); bi++; }
+      while (bi < flapTicks.length && flapTicks[bi] === s.tick) { simFlap(s); bi++; }
       simStep(s);
     }
     return s;
@@ -214,9 +266,8 @@
   var M = null;                  // match: { seed, round, turn, shots:[[d,d,d],[d,d,d]], totals, over, winner, shotIndex }
   var world = null, worldSeed = -1;
   var phase = 'menu';            // aim | fly | result | wait | over
-  var aim = { angle: 42, power: 0.72 };
-  var drag = null;               // pointer aim
-  var sim = null, simAcc = 0, simOwner = 0, simMine = true, replayBoosts = null, replayDist = null;
+  var aim = { angle: 45, power: 0, step: 0, da: 1, dp: 1 };   // step 0: angle swings, step 1: power swings
+  var sim = null, simAcc = 0, simOwner = 0, simMine = true, replayFlaps = null, replayDist = null;
   var particles = [], floaters = [], banner = null, shake = 0;
   var cam = { x: 0, y: 0, z: 1 };
   var resultTimer = 0, bestSolo = parseFloat(store('best') || '0') || 0, lastSolo = 0;
@@ -252,8 +303,8 @@
     beginAim();
   }
   function beginAim() {
-    phase = 'aim'; sim = null; trail = []; drag = null;
-    aim = { angle: 42, power: 0.72 };
+    phase = 'aim'; sim = null; trail = [];
+    aim = { angle: 12, power: 0, step: 0, da: 1, dp: 1 };
     if (mode !== 'solo') {
       M.round = Math.floor(M.shotIndex / 2); M.turn = turnPlayer(M.shotIndex);
       ensureWorld(M.round);
@@ -264,15 +315,31 @@
     if (mode === 'online' && M.turn !== mySlot) { phase = 'wait'; updateHud(); flushQueued(); }
   }
 
+  // one tap stops the swinging angle, the next stops the power bar and fires
+  function aimTap() {
+    if (!myTurn()) return;
+    SND.click();
+    if (aim.step === 0) { aim.step = 1; aim.power = 0; aim.dp = 1; updateHud(); return; }
+    fire();
+  }
+  function swingAim(dt) {
+    if (aim.step === 0) {
+      aim.angle += aim.da * 62 * dt;
+      if (aim.angle > 80) { aim.angle = 80; aim.da = -1; } else if (aim.angle < 10) { aim.angle = 10; aim.da = 1; }
+    } else {
+      aim.power += aim.dp * 0.95 * dt;
+      if (aim.power > 1) { aim.power = 1; aim.dp = -1; } else if (aim.power < 0.05) { aim.power = 0.05; aim.dp = 1; }
+    }
+  }
   function fire() {
     if (!myTurn()) return;
     var v = velocity(aim.angle, aim.power);
     startFlight(M.turn, v.vx, v.vy, null, null, true);
   }
-  function startFlight(player, vx, vy, boostTicks, dist, mine) {
+  function startFlight(player, vx, vy, flapTicks, dist, mine) {
     sim = newSim(world, vx, vy); simAcc = 0; simOwner = player; simMine = mine;
     sim0 = { vx: vx, vy: vy };                      // sent to the rival with the result
-    replayBoosts = boostTicks; replayDist = dist;
+    replayFlaps = flapTicks; replayDist = dist;
     phase = 'fly'; trail = [];
     SND.boom();
     if (!reduced) shake = 10;
@@ -281,27 +348,34 @@
     }
     updateHud();
   }
-  function tryBoost() {
+  function tryFlap() {
     if (phase !== 'fly' || !sim || !simMine || paused) return;
-    if (simBoost(sim)) { SND.boost(); handleEvents(); updateHud(); }
+    if (simFlap(sim)) { handleEvents(); updateHud(); }
   }
   function handleEvents() {
     var evs = sim.events; sim.events = [];
     evs.forEach(function (e) {
-      if (e.t === 'boing') { SND.boing(); floater(e.x, e.y + 40, 'Boing!'); dust(e.x, e.y - R, 8); }
-      else if (e.t === 'trunk') { SND.trumpet(); floater(e.x, e.y + 50, 'Trunk blast!'); spray(e.x, e.y); }
-      else if (e.t === 'charge') { SND.charge(); floater(e.x, e.y + 40, 'Rhino charge!'); dust(e.x, 0, 14); if (!reduced) shake = 6; }
+      if (e.t === 'flap') { SND.flap(); }
+      else if (e.t === 'boing') { SND.boing(); floater(e.x, e.y + 40, 'Boing!'); dust(e.x, e.y - R, 8); }
+      else if (e.t === 'snap') { SND.snap(); floater(e.x, e.y + 40, 'Snap!'); spray(e.x, 0); }
+      else if (e.t === 'zebra') { SND.boing(); floater(e.x, e.y + 40, 'Zebra hop!'); dust(e.x, 0, 8); }
+      else if (e.t === 'ostrich') { SND.boing(); floater(e.x, e.y + 50, 'Ostrich launch!'); dust(e.x, 0, 8); }
+      else if (e.t === 'snake') { SND.boing(); floater(e.x, e.y + 34, 'Springy snake!'); }
+      else if (e.t === 'bonk') { SND.thud(); floater(e.x, e.y + 50, 'Bonk!'); if (!reduced) shake = 8; }
       else if (e.t === 'grab') { SND.grab(); floater(e.x, e.y + 40, 'Monkey grab!'); leaves(e.x, e.y); }
+      else if (e.t === 'carry') { SND.grab(); floater(e.x, e.y + 50, 'Grabbed by a vulture!'); }
+      else if (e.t === 'escape') { SND.trumpet(); floater(e.x, e.y + 50, 'Broke free!'); puff(e.x, e.y); }
+      else if (e.t === 'back') { SND.boing(); floater(e.x, e.y + 50, 'Vulture bounce!'); puff(e.x, e.y); }
+      else if (e.t === 'drop') { floater(e.x, e.y + 40, 'Dropped!'); }
       else if (e.t === 'mud') { SND.splat(); floater(e.x, 60, 'Stuck in the mud!'); mudSplash(e.x); }
       else if (e.t === 'bump') { if (e.v > 260) { SND.thud(); dust(e.x, 0, e.v > 600 ? 10 : 5); } }
-      else if (e.t === 'boost') { floater(e.x, e.y + 34, 'Boost!'); puff(e.x, e.y); }
     });
   }
   function stepFlight(dt) {
     simAcc += Math.min(dt, 0.1) * 1.3;               // a little faster than real time: snappier flights
     var bi = 0;
     while (simAcc >= DT && !sim.done) {
-      if (replayBoosts) while (replayBoosts.length && replayBoosts[0] === sim.tick) { replayBoosts.shift(); simBoost(sim); SND.boost(); }
+      if (replayFlaps) while (replayFlaps.length && replayFlaps[0] === sim.tick) { replayFlaps.shift(); simFlap(sim); }
       simStep(sim); simAcc -= DT;
       if (sim.tick % 4 === 0) { trail.push({ x: sim.x, y: sim.y }); if (trail.length > 70) trail.shift(); }
       if (++bi > 60) break;
@@ -330,7 +404,7 @@
     var p = simOwner;
     M.shots[p][M.round] = d; M.totals[p] = Math.round((M.totals[p] + d) * 10) / 10;
     if (mode === 'online' && simMine) {
-      sendShot({ g: gameNo, i: M.shotIndex, vx: sim0.vx, vy: sim0.vy, b: sim.boostTicks.slice(), d: d });
+      sendShot({ g: gameNo, i: M.shotIndex, vx: sim0.vx, vy: sim0.vy, b: sim.flapTicks.slice(), d: d });
     }
     showBanner(fmt(d) + ' m', names()[p]);
     M.shotIndex++;
@@ -378,7 +452,7 @@
     if (turnPlayer(d.i) === mySlot) { queued.shift(); return; }
     queued.shift();
     var b = Array.isArray(d.b) ? d.b.slice() : (d.b && typeof d.b === 'object' ? Object.keys(d.b).map(function (k) { return d.b[k]; }) : []);
-    b = b.map(Number).filter(function (x) { return isFinite(x); }).sort(function (x, y) { return x - y; }).slice(0, BOOSTS);
+    b = b.map(Number).filter(function (x) { return isFinite(x); }).sort(function (x, y) { return x - y; }).slice(0, 40);
     var dist = clamp(+d.d || 0, 0, 100000);
     startFlight(turnPlayer(d.i), +d.vx || 0, +d.vy || 0, b, dist, false);
   }
@@ -438,8 +512,8 @@
     var nm = document.getElementById('hud-mode-name'), sub = document.getElementById('hud-mode-sub');
     scoreEl.classList.toggle('solo', mode === 'solo');
     var L = document.getElementById('sb-left'), Rr = document.getElementById('sb-right');
-    var boostsLeft = sim ? sim.boosts : BOOSTS;
-    document.getElementById('sb-boost').textContent = 'Boosts ' + '●●'.slice(0, boostsLeft) + '○○'.slice(0, BOOSTS - boostsLeft);
+    var flaps = Math.floor((sim ? sim.stamina : STAMINA) / FLAP_COST), maxF = Math.floor(STAMINA / FLAP_COST);
+    document.getElementById('sb-boost').textContent = 'Flaps ' + new Array(flaps + 1).join('▰') + new Array(maxF - flaps + 1).join('▱');
     if (mode === 'solo') {
       nm.textContent = 'Solo'; sub.textContent = 'Best ' + fmt(bestSolo) + ' m';
       document.getElementById('sb-name-l').textContent = 'Distance';
@@ -472,15 +546,17 @@
     }
     // hint + boost button
     var h = '';
-    if (phase === 'aim' && myTurn()) h = coarse ? 'Drag back to aim, let go to fire' : 'Drag back to aim · or ↑↓ angle, ←→ power, Space to fire';
-    else if (phase === 'fly' && simMine && sim && sim.boosts > 0) h = coarse ? 'Tap to boost (' + sim.boosts + ' left)' : 'Tap, click or Space to boost (' + sim.boosts + ' left)';
+    var tapWord = coarse ? 'Tap' : 'Click or press Space';
+    if (phase === 'aim' && myTurn()) h = aim.step === 0 ? tapWord + ' to stop the angle' : tapWord + ' to stop the power and fire';
+    else if (phase === 'fly' && simMine && sim && sim.grab) h = 'Flap ' + (ESCAPE_FLAPS - sim.grab.flaps) + ' more times to break free!';
+    else if (phase === 'fly' && simMine && sim && sim.stamina >= FLAP_COST) h = tapWord + ' to flap your arms';
     else if (phase === 'wait') h = M ? 'Your rival is aiming…' : 'Connecting…';
     showHint(h);
     var showBoost = coarse && phase === 'fly' && simMine && !!sim;
     boostBtn.classList.toggle('hidden', !showBoost);
     document.getElementById('app').classList.toggle('boosting', showBoost);
     boostBtn.classList.toggle('p2', mode !== 'solo' && colorIdx(simOwner) === 1);
-    boostBtn.disabled = !(sim && sim.boosts > 0);
+    boostBtn.disabled = !(sim && sim.stamina >= FLAP_COST);
   }
   function showHint(t) { hintEl.textContent = t; hintEl.classList.toggle('hidden', !t || !playing); }
   function showBanner(text, sub) { banner = { text: text, sub: sub || '', t: 0, dur: 1.5 }; }
@@ -520,7 +596,7 @@
   }
   function openMenu() {
     leaveOnline();
-    playing = false; paused = false; phase = 'menu'; sim = null; drag = null; resultAction = null;
+    playing = false; paused = false; phase = 'menu'; sim = null; resultAction = null;
     hidePanel(); showHud(false);
     startEl.classList.remove('hidden');
     updateRecord();
@@ -534,7 +610,6 @@
   }
   function pauseGame() {
     if (!playing || panelOpen || (M && M.over)) return;
-    drag = null;
     if (mode === 'online') {
       showPanel('Paused', 'Online matches keep going: your rival can still launch.', 'Resume', hidePanel, 'Leave match', openMenu);
     } else {
@@ -604,35 +679,13 @@
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'touch' && !coarse) { coarse = true; updateHud(); }
     if (!playing || panelOpen) return;
-    if (phase === 'fly') { tryBoost(); e.preventDefault(); return; }
+    if (phase === 'fly') { tryFlap(); e.preventDefault(); return; }
     if (phase === 'result' && resultTimer > 0.3 && mode === 'solo') { resultTimer = 0.3; return; }
-    if (!myTurn()) return;
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, active: false, a0: aim.angle, p0: aim.power };
-    e.preventDefault();
+    if (myTurn()) { aimTap(); e.preventDefault(); }
   });
-  canvas.addEventListener('pointermove', function (e) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var dx = drag.sx - e.clientX, dy = e.clientY - drag.sy;      // pull back = fire forward
-    var len = Math.sqrt(dx * dx + dy * dy);
-    drag.active = len > 12;
-    if (!drag.active) return;
-    var ang = Math.atan2(dy, dx) * 180 / Math.PI;
-    if (dx <= 0) ang = dy >= 0 ? 82 : 8;
-    aim.angle = clamp(ang, 8, 82);
-    aim.power = clamp(len / (Math.min(view.vw, view.vh) * 0.42), 0.05, 1);
-  });
-  function endDrag(e, cancel) {
-    if (!drag || e.pointerId !== drag.id) return;
-    var d = drag; drag = null;
-    if (cancel || !d.active || aim.power < 0.08) { if (!d.active) { aim.angle = d.a0; aim.power = d.p0; } return; }
-    fire();
-  }
-  canvas.addEventListener('pointerup', function (e) { endDrag(e, false); });
-  canvas.addEventListener('pointercancel', function (e) { endDrag(e, true); });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  boostBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); tryBoost(); });
-  boostBtn.addEventListener('click', function (e) { if (e.detail === 0) tryBoost(); });
+  boostBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); tryFlap(); });
+  boostBtn.addEventListener('click', function (e) { if (e.detail === 0) tryFlap(); });
 
   window.addEventListener('keydown', function (e) {
     var k = e.key;
@@ -643,13 +696,10 @@
     }
     if (!playing || panelOpen) return;
     if (k === 'm' || k === 'M') { soundBtn.click(); return; }
-    if (phase === 'fly') { if (k === ' ' || k === 'Enter' || k === 'ArrowUp') { tryBoost(); e.preventDefault(); } return; }
+    if (e.repeat) return;
+    if (phase === 'fly') { if (k === ' ' || k === 'Enter' || k === 'ArrowUp') { tryFlap(); e.preventDefault(); } return; }
     if (!myTurn()) return;
-    if (k === 'ArrowUp' || k === 'w' || k === 'W') { aim.angle = clamp(aim.angle + 1, 8, 82); e.preventDefault(); }
-    else if (k === 'ArrowDown' || k === 's' || k === 'S') { aim.angle = clamp(aim.angle - 1, 8, 82); e.preventDefault(); }
-    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { aim.power = clamp(aim.power + 0.02, 0.05, 1); e.preventDefault(); }
-    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { aim.power = clamp(aim.power - 0.02, 0.05, 1); e.preventDefault(); }
-    else if (k === ' ' || k === 'Enter') { fire(); e.preventDefault(); }
+    if (k === ' ' || k === 'Enter') { aimTap(); e.preventDefault(); }
   });
 
   syncSound(); updateRecord();
@@ -727,47 +777,95 @@
     var w = ctx.measureText(text).width + 12; rr(px + 4, gy - 96 * s - 10, w, 20, 4); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillText(text, px + 10, gy - 96 * s);
   }
+  function animTick() { return sim && sim.tick != null ? sim.tick : 0; }
+  function legs(xs, top, len, phase, col, w) {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+    xs.forEach(function (x, i) {
+      var sw = Math.sin(phase + i * Math.PI) * 8;
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + sw, top + len); ctx.stroke();
+    });
+  }
+  function eye(x, y, r) {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1c1c22'; ctx.beginPath(); ctx.arc(x - r * 0.25, y, r * 0.5, 0, Math.PI * 2); ctx.fill();
+  }
   function drawAnimal(a, P) {
-    var s = S, x = sx(a.x), gy = sy(0);
-    if (x < -260 * s || x > view.vw + 260 * s) return;
-    var used = sim && sim.used[a.id];
+    var s = S, tick = animTick();
+    var ax = animalX(a, tick), x = sx(ax), gy = sy(0);
+    if (x < -300 * s || x > view.vw + 300 * s) return;
+    var used = sim && sim.used && sim.used[a.id];
+    var t = performance.now() / 1000, dir = animalDir(a, tick);
+    var walk = a.speed ? t * (a.kind === 'ostrich' ? 16 : a.kind === 'zebra' ? 11 : 5) : 0;
     ctx.save(); ctx.translate(x, gy); ctx.scale(s, s);
     if (a.kind === 'hippo') {
       ctx.fillStyle = P.pond; ctx.beginPath(); ctx.ellipse(0, 4, 92, 12, 0, 0, Math.PI * 2); ctx.fill();
-      var sq = used ? 0.86 : 1;
+      var sq = used ? 0.86 : 1 + Math.sin(t * 2 + a.id) * 0.02;
       ctx.fillStyle = P.hippo; ctx.beginPath(); ctx.ellipse(0, -30 * sq, 72, 34 * sq, 0, Math.PI, 0); ctx.lineTo(72, 0); ctx.lineTo(-72, 0); ctx.fill();
       ctx.beginPath(); ctx.ellipse(-70, -22, 26, 20, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = P.hippo2; ctx.beginPath(); ctx.ellipse(-86, -18, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(-64, -42, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-74, -30, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(-75, -30, 2, 0, Math.PI * 2); ctx.fill();
+      eye(-74, -30, 4);
+    } else if (a.kind === 'croc') {
+      ctx.fillStyle = P.pond; ctx.beginPath(); ctx.ellipse(0, 4, 112, 10, 0, 0, Math.PI * 2); ctx.fill();
+      var jaw = used ? 0.5 : 0.08 + Math.max(0, Math.sin(t * 1.5 + a.id)) * 0.12;
+      ctx.fillStyle = P.croc;
+      ctx.beginPath(); ctx.moveTo(100, -4); ctx.quadraticCurveTo(60, -30, -30, -24); ctx.lineTo(-30, 0); ctx.lineTo(100, 0); ctx.fill();          // body and tail
+      ctx.save(); ctx.translate(-30, -14); ctx.rotate(-jaw);
+      ctx.fillStyle = P.croc; ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(-74, -2); ctx.lineTo(-74, 4); ctx.lineTo(0, 4); ctx.fill();         // upper jaw
+      ctx.fillStyle = '#fff'; for (var k = 0; k < 6; k++) { ctx.beginPath(); ctx.moveTo(-10 - k * 11, 4); ctx.lineTo(-15 - k * 11, 10); ctx.lineTo(-20 - k * 11, 4); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = P.croc2; ctx.beginPath(); ctx.moveTo(-30, -6); ctx.lineTo(-100, 0); ctx.lineTo(-30, 4); ctx.fill();                          // lower jaw
+      for (var b = 0; b < 5; b++) { ctx.beginPath(); ctx.moveTo(-10 + b * 22, -22 + b * 3); ctx.lineTo(-4 + b * 22, -30 + b * 3); ctx.lineTo(2 + b * 22, -21 + b * 3); ctx.fill(); }
+      eye(-36, -26, 5);
+    } else if (a.kind === 'zebra') {
+      ctx.scale(-dir, 1);
+      legs([-38, -26, 26, 38], -44, 44, walk, '#2a2a2a', 7);
+      ctx.fillStyle = P.zebra; ctx.beginPath(); ctx.ellipse(0, -56, 54, 22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(-46, -68); ctx.rotate(-0.6);
+      ctx.fillStyle = P.zebra; rr(-12, -40, 24, 46, 10); ctx.fill();
+      ctx.fillStyle = '#2a2a2a'; rr(-14, -46, 10, 40, 4); ctx.fill();           // mane
+      ctx.restore();
+      ctx.fillStyle = P.zebra; ctx.beginPath(); ctx.ellipse(-82, -104, 20, 12, -0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#2a2a2a';
+      for (var z = -36; z <= 36; z += 14) { ctx.beginPath(); ctx.moveTo(z, -78); ctx.lineTo(z + 6, -78); ctx.lineTo(z + 2, -40); ctx.lineTo(z - 3, -40); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(-96, -98, 4, 0, Math.PI * 2); ctx.fill();
+      eye(-80, -108, 3.4);
+    } else if (a.kind === 'ostrich') {
+      ctx.scale(-dir, 1);
+      legs([-8, 8], -62, 62, walk, '#e9a7a0', 5);
+      ctx.fillStyle = P.ostrich; ctx.beginPath(); ctx.ellipse(0, -76, 34, 22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f4efe6'; ctx.beginPath(); ctx.ellipse(26, -80, 12, 8, 0.4, 0, Math.PI * 2); ctx.fill();      // tail feathers
+      ctx.strokeStyle = '#e9a7a0'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      var bob = Math.sin(walk) * 4;
+      ctx.beginPath(); ctx.moveTo(-22, -86); ctx.quadraticCurveTo(-34, -110, -28, -128 + bob); ctx.stroke();
+      ctx.fillStyle = '#e9a7a0'; ctx.beginPath(); ctx.ellipse(-30, -132 + bob, 10, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e8b04a'; ctx.beginPath(); ctx.moveTo(-38, -134 + bob); ctx.lineTo(-50, -131 + bob); ctx.lineTo(-38, -128 + bob); ctx.fill();
+      eye(-32, -135 + bob, 3);
+    } else if (a.kind === 'snake') {
+      ctx.strokeStyle = P.snake; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (var q = 0; q <= 8; q++) { var qx = -44 + q * 11, qy = -6 + Math.sin(q * 1.4 + t * 4) * (used ? 8 : 4); if (q === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy); }
+      ctx.stroke();
+      ctx.fillStyle = P.snake; ctx.beginPath(); ctx.ellipse(-50, -8, 10, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#d9483b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-60, -8); ctx.lineTo(-68, -10 + Math.sin(t * 9) * 2); ctx.stroke();
+      eye(-52, -11, 2.6);
     } else if (a.kind === 'elephant') {
+      ctx.scale(-dir, 1);
+      legs([-52, -36, 30, 46], -46, 46, walk * 0.6, P.ele, 16);
       ctx.fillStyle = P.ele;
-      ctx.fillRect(-60, -46, 18, 46); ctx.fillRect(30, -46, 18, 46);
       ctx.beginPath(); ctx.ellipse(-4, -70, 74, 44, 0, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.ellipse(-78, -86, 30, 28, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = P.ele2; ctx.beginPath(); ctx.ellipse(-62, -84, 22, 30, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = P.ele2; ctx.beginPath(); ctx.ellipse(-62, -84, 22, 30 + Math.sin(t * 3) * 2, -0.2, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = P.ele; ctx.lineWidth = 14; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-100, -82);
-      if (used) ctx.quadraticCurveTo(-124, -120, -96, -140); else ctx.quadraticCurveTo(-116, -50, -104, -24);
-      ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-86, -94, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(-87, -94, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-100, -82); ctx.quadraticCurveTo(-116 + Math.sin(t * 2) * 4, -50, -104, -24); ctx.stroke();
+      eye(-86, -94, 4);
       ctx.fillStyle = '#f4ecdf'; ctx.beginPath(); ctx.moveTo(-96, -72); ctx.lineTo(-110, -64); ctx.lineTo(-94, -66); ctx.fill();
-    } else if (a.kind === 'rhino') {
-      ctx.fillStyle = P.rhino;
-      ctx.fillRect(-50, -26, 14, 26); ctx.fillRect(30, -26, 14, 26);
-      ctx.beginPath(); ctx.ellipse(0, -40, 62, 28, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(56, -42, 28, 18, 0.15, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = P.rhino2; ctx.beginPath(); ctx.moveTo(76, -54); ctx.lineTo(94, -76); ctx.lineTo(86, -48); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(62, -58); ctx.lineTo(68, -70); ctx.lineTo(70, -56); ctx.fill();
-      ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(60, -46, 2.4, 0, Math.PI * 2); ctx.fill();
     } else if (a.kind === 'monkey') {
       var ch = a.ch;
       ctx.fillStyle = P.trunk; ctx.fillRect(-6, -ch, 12, ch);
       ctx.strokeStyle = P.trunk; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, -ch * 0.6); ctx.lineTo(-36, -ch + 6); ctx.moveTo(0, -ch * 0.55); ctx.lineTo(40, -ch + 4); ctx.stroke();
       ctx.fillStyle = P.tree; ctx.beginPath(); ctx.ellipse(0, -ch, a.cw + 8, 24, 0, 0, Math.PI * 2); ctx.fill();
-      var mx = used ? 18 : -10, my = -ch - 30;
+      var mx = used ? 18 : -10 + Math.sin(t * 2 + a.id) * 14, my = -ch - 30;
       ctx.fillStyle = P.monkey;
       ctx.beginPath(); ctx.arc(mx, my, 13, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(mx, my - 18, 10, 0, Math.PI * 2); ctx.fill();
@@ -778,6 +876,21 @@
     } else if (a.kind === 'mud') {
       ctx.fillStyle = P.mud; ctx.beginPath(); ctx.ellipse(0, 3, a.w / 2, 11, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = P.mud2; ctx.beginPath(); ctx.ellipse(-30, 1, 22, 4, 0, 0, Math.PI * 2); ctx.ellipse(40, 4, 16, 3, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (a.kind === 'vulture') {
+      ctx.restore(); ctx.save();
+      var carrying = sim && sim.grab && sim.grab.id === a.id;
+      var vx = carrying ? sx(sim.x) : x, vy = carrying ? sy(sim.y) - 30 * s : sy(a.alt);
+      ctx.translate(vx, vy); ctx.scale(s * (carrying ? 1 : -dir), s);
+      var flapA = Math.sin(t * (carrying ? 14 : 6) + a.id) * 0.6;
+      ctx.fillStyle = P.vulture;
+      ctx.save(); ctx.rotate(-0.3 + flapA); ctx.beginPath(); ctx.ellipse(-30, -4, 40, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.beginPath(); ctx.ellipse(4, 2, 30, 15, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.rotate(0.3 - flapA); ctx.beginPath(); ctx.ellipse(32, -4, 40, 11, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      ctx.fillStyle = '#f4efe6'; ctx.beginPath(); ctx.ellipse(-22, -4, 9, 7, 0, 0, Math.PI * 2); ctx.fill();       // ruff
+      ctx.fillStyle = P.vultureHead; ctx.beginPath(); ctx.arc(-34, -8, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e8b04a'; ctx.beginPath(); ctx.moveTo(-42, -9); ctx.lineTo(-52, -4); ctx.lineTo(-41, -3); ctx.fill();
+      eye(-36, -11, 2.6);
+      ctx.strokeStyle = '#e8b04a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-2, 14); ctx.lineTo(-4, 24); ctx.moveTo(8, 14); ctx.lineTo(8, 24); ctx.stroke();
     }
     ctx.restore();
   }
@@ -795,36 +908,67 @@
     ctx.fillStyle = P.wood; ctx.beginPath(); ctx.arc(6, -6, 8, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
-  function drawExplorer(x, y, spin, color, P, scale) {
+  // the explorer: round body in the player's colour, pith helmet, arms that flap, little legs
+  function drawExplorer(x, y, spin, color, P, scale, st) {
     var s = S * (scale || 1);
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.save(); ctx.rotate(spin);
+    st = st || {};
+    var t = performance.now() / 1000;
+    var flapping = st.flapT > 0, upright = flapping || st.grab;
+    var rot = upright ? 0 : spin;
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(rot);
+    // arms: wide up-down strokes while flapping, flailing in free flight
+    var armA = flapping ? Math.sin((18 - st.flapT) / 18 * Math.PI * 2) * 1.1 : st.air ? Math.sin(t * 9) * 0.35 - 0.6 : 0.9;
+    ctx.strokeStyle = color; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    [-1, 1].forEach(function (side) {
+      ctx.save(); ctx.translate(side * 15, -2); ctx.rotate(-side * (Math.PI / 2 - armA) + (side < 0 ? Math.PI : 0) * 0);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(side * 22, 0); ctx.stroke();
+      ctx.fillStyle = '#f2c49b'; ctx.beginPath(); ctx.arc(side * 24, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+    // legs
+    ctx.strokeStyle = '#5b4630'; ctx.lineWidth = 5;
+    var kick = st.air ? Math.sin(t * 11) * 5 : 0;
+    ctx.beginPath(); ctx.moveTo(-6, 14); ctx.lineTo(-8 - kick, 25); ctx.moveTo(6, 14); ctx.lineTo(8 + kick, 25); ctx.stroke();
+    // body
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(-5, -6, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    // helmet and face stay upright for readability
+    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.beginPath(); ctx.arc(-5, -6, 7, 0, Math.PI * 2); ctx.fill();
+    // face and helmet
     ctx.fillStyle = P.helmet; ctx.beginPath(); ctx.ellipse(0, -8, 19, 13, 0, Math.PI, 0); ctx.fill();
     ctx.fillStyle = P.helmet2; rr(-22, -10, 44, 5, 2.5); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, 2, 5, 0, Math.PI * 2); ctx.arc(-5, 2, 5, 0, Math.PI * 2); ctx.fill();
+    var surprised = st.grab || st.bonk;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(6, 2, surprised ? 6 : 5, 0, Math.PI * 2); ctx.arc(-5, 2, surprised ? 6 : 5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#1c1c22'; ctx.beginPath(); ctx.arc(8, 2, 2.4, 0, Math.PI * 2); ctx.arc(-3, 2, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1c1c22'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (surprised) ctx.arc(2, 11, 3, 0, Math.PI * 2); else ctx.arc(2, 9, 4, 0.2, Math.PI - 0.2);
+    ctx.stroke();
     ctx.restore();
   }
   function previewArc(P) {
-    var v = velocity(aim.angle, aim.power), x = MUZZLE.x, y = MUZZLE.y, vx = v.vx, vy = v.vy;
-    ctx.fillStyle = theme === 'dark' ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.95)';
-    for (var i = 0; i < 26; i++) {
+    var pw = aim.step === 0 ? 0.55 : aim.power;
+    var v = velocity(aim.angle, pw), x = MUZZLE.x, y = MUZZLE.y, vx = v.vx, vy = v.vy;
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    var n = aim.step === 0 ? 7 : 22;
+    for (var i = 0; i < n; i++) {
       for (var k = 0; k < 4; k++) { vy -= G * DT * 2; x += vx * DT * 2; y += vy * DT * 2; }
       if (y < 0) break;
-      ctx.globalAlpha = 1 - i / 28;
+      ctx.globalAlpha = 1 - i / (n + 2);
       ctx.beginPath(); ctx.arc(sx(x), sy(y), Math.max(2, 4.2 * S), 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    // power meter next to the cannon
-    var px = sx(MUZZLE.x) + 12, py = sy(0) + 20 * S, w = 110, h = 12;
+    // power bar next to the cannon: still in step 0, swinging in step 1
+    var px = sx(MUZZLE.x) + 12, py = sy(0) + 20 * S, w = 130, h = 14;
     if (py + h + 8 > view.vh - view.safeB) py = view.vh - view.safeB - h - 12;
     ctx.fillStyle = P.label; rr(px - 4, py - 4, w + 8, h + 8, 6); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.25)'; rr(px, py, w, h, 4); ctx.fill();
-    ctx.fillStyle = aim.power > 0.85 ? '#ff6b3d' : '#f2b632'; rr(px, py, Math.max(6, w * aim.power), h, 4); ctx.fill();
+    var g = ctx.createLinearGradient(px, 0, px + w, 0);
+    g.addColorStop(0, '#5cc46a'); g.addColorStop(0.6, '#f2b632'); g.addColorStop(1, '#ff5a3d');
+    ctx.globalAlpha = aim.step === 0 ? 0.35 : 1;
+    ctx.fillStyle = g; rr(px, py, w, h, 4); ctx.fill();
+    ctx.globalAlpha = 1;
+    if (aim.step === 1) {
+      var mx = px + w * aim.power;
+      ctx.fillStyle = '#fff'; ctx.fillRect(mx - 2, py - 6, 4, h + 12);
+    }
     ctx.fillStyle = '#fff'; ctx.font = '800 12px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(Math.round(aim.angle) + '°', px + w + 12, py + h / 2);
   }
@@ -879,7 +1023,7 @@
     var room = view.groundY - Math.max(170, view.vh * 0.3);            // space above the ground, below the HUD
     if (sim && (phase === 'fly' || phase === 'result')) {
       // zoom out while the explorer is high, so the ground and the next animals stay in view
-      if (sim.y * s > room) tz = Math.max(0.42, room / (sim.y * s));
+      if (sim.y * s > room) tz = Math.max(0.5, room / (sim.y * s));
       ty = Math.max(0, sim.y - room / (s * tz));
     }
     var k = phase === 'fly' ? 1 - Math.exp(-dt * 9) : 1 - Math.exp(-dt * 4);
@@ -912,10 +1056,10 @@
     // trail
     ctx.fillStyle = 'rgba(255,255,255,.55)';
     for (var t = 0; t < trail.length; t += 2) { ctx.beginPath(); ctx.arc(sx(trail[t].x), sy(trail[t].y), 2.4 * S + 0.6, 0, Math.PI * 2); ctx.fill(); }
-    if (sim) drawExplorer(sx(sim.x), sy(sim.y), sim.spin, color, P, 1.3);
+    if (sim) drawExplorer(sx(sim.x), sy(sim.y), sim.spin, color, P, 1.3, { flapT: sim.flapT, grab: !!sim.grab, air: !sim.ground && !sim.done, bonk: false });
     else if (playing && (phase === 'aim' || phase === 'wait')) {
-      var a = aim.angle * Math.PI / 180;
-      drawExplorer(sx(40 + 20 + Math.cos(a) * 30), sy(40 + Math.sin(a) * 30), 0, color, P, 0.9);
+      var a = aim.angle * Math.PI / 180;            // peeking out of the muzzle
+      drawExplorer(sx(60 + Math.cos(a) * 62), sy(40 + Math.sin(a) * 62), 0, color, P, 0.75, { air: false });
     }
     if (playing && phase === 'aim' && myTurn()) previewArc(P);
     drawParticles(P, dt);
@@ -929,6 +1073,7 @@
     var run = playing && !(paused && mode !== 'online');
     if (run) {
       if (phase === 'fly' && sim) stepFlight(dt);
+      if (phase === 'aim' && myTurn() && !panelOpen) swingAim(dt);
       if (phase === 'result' && resultTimer > 0) {
         resultTimer -= dt;
         if (resultTimer <= 0 && resultAction) { var f = resultAction; resultAction = null; f(); }
@@ -948,17 +1093,17 @@
   /* small hooks for automated tests and screenshots (no effect on play) */
   window.SavannaLaunch = {
     info: function () { return { mode: mode, phase: phase, turn: M && M.turn, shotIndex: M && M.shotIndex, totals: M && M.totals.slice(), over: M && M.over, best: bestSolo, mySlot: mySlot, x: sim && sim.x }; },
-    launch: function (angle, power) { if (!myTurn()) return false; aim.angle = angle; aim.power = power; fire(); return true; },
-    boost: tryBoost,
+    launch: function (angle, power) { if (!myTurn()) return false; aim.angle = angle; aim.power = power; aim.step = 1; fire(); return true; },
+    boost: tryFlap, flap: tryFlap,
     peek: function (x) { peekX = x; },
     floaters: function () { return floaters.map(function (f) { return f.text; }); },
     // freeze a scene for the cover art: o = { animals:[{kind,x}], camX, ball:{x,y}, trail:[[x,y]...], used:[ids] }
     stage: function (o) {
       startEl.classList.add('hidden'); showHud(false); hidePanel();
       playing = false; phase = 'stage'; mode = 'solo'; M = null;
-      world = o.animals.map(function (a, i) { var k = KINDS[a.kind]; var r = { id: i, kind: a.kind, x: a.x, w: k.w, h: k.h }; if (a.kind === 'monkey') { r.ch = a.ch || 230; r.cw = 74; } return r; });
+      world = o.animals.map(function (a, i) { var k = KINDS[a.kind]; var r = { id: i, kind: a.kind, x: a.x, w: k.w, h: k.h, speed: 0, range: 0, off: 0, alt: a.alt || 380 }; if (a.kind === 'monkey') { r.ch = a.ch || 230; r.cw = 74; } return r; });
       var used = {}; (o.used || []).forEach(function (i) { used[i] = 1; });
-      sim = { x: o.ball.x, y: o.ball.y, spin: 0, used: used, boosts: 2 };
+      sim = { x: o.ball.x, y: o.ball.y, spin: 0, used: used, stamina: STAMINA, tick: 0, flapT: o.flap ? 16 : 0, grab: null, ground: false };
       trail = (o.trail || []).map(function (t) { return { x: t[0], y: t[1] }; });
       particles = []; floaters = []; banner = null;
       aim.angle = o.angle || 42; peekX = o.camX; cam.y = o.camY || 0;
@@ -966,6 +1111,6 @@
       cam.z = 1;
     },
     world: function () { return world && world.slice(0, 12).map(function (a) { return a.kind + '@' + a.x; }); },
-    replay: function (seed, angle, power, boosts) { var v = velocity(angle, power); return simDistance(replay(makeWorld(seed), v.vx, v.vy, boosts || [])); }
+    replay: function (seed, angle, power, flaps) { var v = velocity(angle, power); return simDistance(replay(makeWorld(seed), v.vx, v.vy, flaps || [])); }
   };
 })();

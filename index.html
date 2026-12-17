@@ -12,7 +12,7 @@
 </head>
 <body>
   <main id="app">
-    <canvas id="game" role="img" aria-label="Savanna seen from the side: a cannon launches a little explorer who bounces off hippos, elephants and rhinos."></canvas>
+    <canvas id="game" role="img" aria-label="Savanna seen from the side: a cannon launches a little explorer who bounces off hippos, crocodiles, zebras and ostriches."></canvas>
 
     <div id="hud-mode" class="hidden">
       <div class="mode-name" id="hud-mode-name">Solo</div>
@@ -25,7 +25,7 @@
         <div class="sb-score" id="sb-score-l">0</div>
         <div class="sb-dots" id="sb-dots-l"><i></i><i></i><i></i></div>
       </div>
-      <div class="sb-mid"><span id="sb-round">ROUND 1/3</span><span class="sb-turn" id="sb-turn">Your turn</span><span class="sb-boost" id="sb-boost">Boosts ●●</span></div>
+      <div class="sb-mid"><span id="sb-round">ROUND 1/3</span><span class="sb-turn" id="sb-turn">Your turn</span><span class="sb-boost" id="sb-boost">Flaps ▰▰▰▰▰▰▰</span></div>
       <div class="sb-side right" id="sb-right" data-player="1">
         <div class="sb-name" id="sb-name-r">Best</div>
         <div class="sb-score" id="sb-score-r">0</div>
@@ -34,9 +34,9 @@
     </div>
 
     <p id="hint" class="hidden"></p>
-    <button id="btn-boost" class="hidden" type="button" aria-label="Boost">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 8h-4v10h-4V11H6z"/></svg>
-      <span>BOOST</span>
+    <button id="btn-boost" class="hidden" type="button" aria-label="Flap your arms">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="4.2"/><path d="M8.5 13 L3 6 M15.5 13 L21 6" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>
+      <span>FLAP</span>
     </button>
 
     <div class="topbar">
@@ -57,7 +57,7 @@
           <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#8fd3f4"/><rect y="36" width="52" height="16" fill="#e2b356"/><circle cx="40" cy="12" r="6" fill="#ffd166"/><path d="M6 40 L16 30 L22 33 L18 41 Z" fill="#7a4a2b"/><circle cx="10" cy="42" r="5" fill="#4a2f1c"/><circle cx="31" cy="21" r="8" fill="#2f6fd6"/><path d="M23 19 Q31 9 39 19 Z" fill="#d8c08a"/><rect x="22" y="18" width="18" height="2.6" rx="1.3" fill="#b89a5c"/><circle cx="34" cy="22" r="2" fill="#fff"/></svg>
           <div>
             <h1 id="start-title" class="pp-start-title">Savanna Launch</h1>
-            <p class="pp-start-lead">Fire a little explorer from a cannon and fly as far as you can: bounce off hippos, ride elephant trunk blasts, dodge monkeys and mud.</p>
+            <p class="pp-start-lead">Two taps to fire the cannon, flap your arms to stay up and bounce off hippos, crocodiles, zebras and ostriches. Dodge elephants, monkeys, vultures and mud.</p>
           </div>
         </header>
         <div class="pp-modes">
