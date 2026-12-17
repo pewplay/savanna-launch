@@ -1,0 +1,76 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
+  "title": "Savanna Launch",
+  "description": "Fire a little explorer from a cannon and bounce off hippos, elephants and rhinos in this free distance game you play in your browser.",
+  "about": "Savanna Launch is a cannon distance game set on the African plains. Pull back to set the angle and power, fire, and watch your little explorer fly over the grass. Every hippo you land on bounces you back into the sky, an elephant gives you a huge trunk blast and a charging rhino pushes you forward at full speed.\n\nNot everything helps: monkeys in the acacia trees grab you as you pass and mud pools stop you dead. Two boosts per launch let you clear a mud pool or reach the next hippo, so timing them is half the game.\n\nPlay solo to beat your best distance, or challenge a friend: three launches each on the same savanna, on one device or online, and the longest total wins.",
+  "howToPlay": "Drag back from anywhere on the screen to aim, then let go to fire the cannon. In the air, tap or press Space to boost, twice per launch. Hippos, elephants and rhinos send you further; monkeys and mud slow you down. In a match each player has three launches and the longest total distance wins.",
+  "controls": [
+    {
+      "input": "Drag and release",
+      "action": "Aim and fire the cannon"
+    },
+    {
+      "input": "↑ ↓ / ← →",
+      "action": "Change angle and power"
+    },
+    {
+      "input": "Space / Enter",
+      "action": "Fire, then boost in the air"
+    },
+    {
+      "input": "Tap / BOOST button",
+      "action": "Boost in the air (2 per launch)"
+    },
+    {
+      "input": "Esc / P",
+      "action": "Pause"
+    }
+  ],
+  "tips": [
+    "A flat angle around 35–45 degrees with full power usually goes furthest.",
+    "Save one boost to hop over a mud pool when you start rolling.",
+    "Landing on a hippo after a high arc gives the biggest bounce.",
+    "Monkeys only grab you inside the treetop, so boost early to fly over them."
+  ],
+  "faq": [
+    {
+      "question": "Is Savanna Launch free to play?",
+      "answer": "Yes. It is completely free and runs in your browser: no download or sign-up needed."
+    },
+    {
+      "question": "Can I play Savanna Launch on a phone or tablet?",
+      "answer": "Yes. Drag back on the screen to aim and let go to fire; while flying, tap the screen or the BOOST button. It works in portrait and landscape."
+    },
+    {
+      "question": "Why did my explorer stop so early?",
+      "answer": "You probably landed in a mud pool or got grabbed by a monkey in a tree. Use your two boosts to fly over them."
+    },
+    {
+      "question": "Can I play Savanna Launch online with a friend?",
+      "answer": "Yes. Choose Online to create a match and share the code, join a friend's code or take a quick match. You take turns, three launches each, and both of you see every flight."
+    },
+    {
+      "question": "Can two players play on the same device?",
+      "answer": "Yes. In 2 players you pass the device after each launch. There are no separate controls to share: each player aims and boosts on their own turn."
+    }
+  ],
+  "category": "Casual",
+  "tags": [
+    "cannon",
+    "launch",
+    "distance",
+    "animals",
+    "multiplayer"
+  ],
+  "author": "PewPlay",
+  "playMode": "Both",
+  "orientation": "any",
+  "cover": "cover.png",
+  "screenshots": [
+    "screenshots/1.png",
+    "screenshots/2.png",
+    "screenshots/3.png"
+  ],
+  "added": "2026-12-17",
+  "draft": false
+}

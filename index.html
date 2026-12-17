@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3c26b">
+  <title>Savanna Launch</title>
+  <script src="ui/pewplay-theme.js"></script>
+  <link rel="stylesheet" href="ui/pewplay-ui.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="ui/pewplay-punteggi.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="game" role="img" aria-label="Savanna seen from the side: a cannon launches a little explorer who bounces off hippos, elephants and rhinos."></canvas>
+
+    <div id="hud-mode" class="hidden">
+      <div class="mode-name" id="hud-mode-name">Solo</div>
+      <div class="mode-sub" id="hud-mode-sub">Best 0 m</div>
+    </div>
+
+    <div id="scoreboard" class="hidden" aria-live="off">
+      <div class="sb-side left" id="sb-left" data-player="0">
+        <div class="sb-name" id="sb-name-l">Distance</div>
+        <div class="sb-score" id="sb-score-l">0</div>
+        <div class="sb-dots" id="sb-dots-l"><i></i><i></i><i></i></div>
+      </div>
+      <div class="sb-mid"><span id="sb-round">ROUND 1/3</span><span class="sb-turn" id="sb-turn">Your turn</span><span class="sb-boost" id="sb-boost">Boosts ●●</span></div>
+      <div class="sb-side right" id="sb-right" data-player="1">
+        <div class="sb-name" id="sb-name-r">Best</div>
+        <div class="sb-score" id="sb-score-r">0</div>
+        <div class="sb-dots" id="sb-dots-r"><i></i><i></i><i></i></div>
+      </div>
+    </div>
+
+    <p id="hint" class="hidden"></p>
+    <button id="btn-boost" class="hidden" type="button" aria-label="Boost">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 8h-4v10h-4V11H6z"/></svg>
+      <span>BOOST</span>
+    </button>
+
+    <div class="topbar">
+      <button id="btn-fullscreen" class="pp-iconbtn" type="button" aria-label="Enter fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="btn-pause" class="pp-iconbtn hidden" type="button" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+      </button>
+      <button id="btn-sound" class="pp-iconbtn" type="button" aria-label="Sound on" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <section id="start" class="pp-start" aria-labelledby="start-title">
+      <div class="pp-start-inner">
+        <header class="pp-start-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#8fd3f4"/><rect y="36" width="52" height="16" fill="#e2b356"/><circle cx="40" cy="12" r="6" fill="#ffd166"/><path d="M6 40 L16 30 L22 33 L18 41 Z" fill="#7a4a2b"/><circle cx="10" cy="42" r="5" fill="#4a2f1c"/><circle cx="31" cy="21" r="8" fill="#2f6fd6"/><path d="M23 19 Q31 9 39 19 Z" fill="#d8c08a"/><rect x="22" y="18" width="18" height="2.6" rx="1.3" fill="#b89a5c"/><circle cx="34" cy="22" r="2" fill="#fff"/></svg>
+          <div>
+            <h1 id="start-title" class="pp-start-title">Savanna Launch</h1>
+            <p class="pp-start-lead">Fire a little explorer from a cannon and fly as far as you can: bounce off hippos, ride elephant trunk blasts, dodge monkeys and mud.</p>
+          </div>
+        </header>
+        <div class="pp-modes">
+          <article class="pp-mode">
+            <svg class="pp-mode-art" preserveAspectRatio="xMidYMid slice" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#8fd3f4"/><rect y="70" width="160" height="20" fill="#e2b356"/><circle cx="138" cy="18" r="9" fill="#ffd166"/><path d="M14 70 L30 56 L38 61 L30 72 Z" fill="#7a4a2b"/><circle cx="20" cy="73" r="7" fill="#4a2f1c"/><path d="M36 58 Q70 8 104 44 Q116 58 128 50" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="1 6" stroke-linecap="round"/><ellipse cx="104" cy="66" rx="20" ry="10" fill="#8a7ba8"/><circle cx="90" cy="60" r="4" fill="#8a7ba8"/><circle cx="128" cy="48" r="7" fill="#2f6fd6"/><path d="M121 47 Q128 38 135 47 Z" fill="#d8c08a"/></svg>
+            <h2 class="pp-mode-title">Solo</h2>
+            <p class="pp-mode-text">One shot, as far as you can. Beat your best distance.</p>
+            <button id="btn-solo" class="pp-btn primary" type="button">Play</button>
+          </article>
+          <article class="pp-mode">
+            <svg class="pp-mode-art" preserveAspectRatio="xMidYMid slice" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#8fd3f4"/><rect y="70" width="160" height="20" fill="#e2b356"/><path d="M14 70 L30 56 L38 61 L30 72 Z" fill="#7a4a2b"/><circle cx="20" cy="73" r="7" fill="#4a2f1c"/><circle cx="72" cy="34" r="9" fill="#2f6fd6"/><path d="M63 33 Q72 22 81 33 Z" fill="#d8c08a"/><circle cx="112" cy="52" r="9" fill="#e8772e"/><path d="M103 51 Q112 40 121 51 Z" fill="#d8c08a"/><rect x="62" y="6" width="20" height="14" rx="3" fill="#1c2430"/><text x="72" y="16.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" font-weight="800" fill="#fff">1</text><rect x="102" y="24" width="20" height="14" rx="3" fill="#1c2430"/><text x="112" y="34.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" font-weight="800" fill="#fff">2</text></svg>
+            <h2 class="pp-mode-title">2 players</h2>
+            <p class="pp-mode-text">Same screen, take turns: three launches each, the longest total wins.</p>
+            <button id="btn-duo" class="pp-btn primary" type="button">Play</button>
+          </article>
+          <article class="pp-mode">
+            <svg class="pp-mode-art" preserveAspectRatio="xMidYMid slice" viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill="#8fd3f4"/><rect y="70" width="160" height="20" fill="#e2b356"/><path d="M14 70 L30 56 L38 61 L30 72 Z" fill="#7a4a2b"/><circle cx="20" cy="73" r="7" fill="#4a2f1c"/><path d="M146 70 L130 56 L122 61 L130 72 Z" fill="#7a4a2b"/><circle cx="140" cy="73" r="7" fill="#4a2f1c"/><path d="M64 30a22 22 0 0 1 32 0M70 38a13 13 0 0 1 20 0" fill="none" stroke="#1f5f8b" stroke-width="3.4" stroke-linecap="round"/><circle cx="80" cy="46" r="3.4" fill="#1f5f8b"/></svg>
+            <h2 class="pp-mode-title">Online</h2>
+            <p class="pp-mode-text">Create a match and share the code, join a friend, or take a quick match.</p>
+            <button id="btn-online" class="pp-btn primary" type="button">Play online</button>
+          </article>
+        </div>
+        <p id="record" class="pp-start-foot"></p>
+      </div>
+    </section>
+
+    <div id="overlay" class="pp-overlay hidden">
+      <div class="pp-panel" role="dialog" aria-labelledby="ov-name">
+        <div class="pp-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#8fd3f4"/><rect y="36" width="52" height="16" fill="#e2b356"/><circle cx="40" cy="12" r="6" fill="#ffd166"/><path d="M6 40 L16 30 L22 33 L18 41 Z" fill="#7a4a2b"/><circle cx="10" cy="42" r="5" fill="#4a2f1c"/><circle cx="31" cy="21" r="8" fill="#2f6fd6"/><path d="M23 19 Q31 9 39 19 Z" fill="#d8c08a"/><rect x="22" y="18" width="18" height="2.6" rx="1.3" fill="#b89a5c"/></svg>
+          <div id="ov-title" class="pp-eyebrow"></div>
+          <h1 id="ov-name" class="pp-title">Savanna Launch</h1>
+        </div>
+        <p id="ov-text" class="pp-text"></p>
+        <div id="actions" class="pp-actions">
+          <button id="ov-primary" class="pp-btn primary" type="button">Resume</button>
+          <button id="ov-secondary" class="pp-btn" type="button">Main menu</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="multiplayer/firebase-config.js"></script>
+  <script src="multiplayer/pewplay-mp.js"></script>
+  <script src="multiplayer/pewplay-lobby.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
