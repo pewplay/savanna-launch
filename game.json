@@ -1,9 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
   "title": "Savanna Launch",
-  "description": "Two taps to fire the cannon, flap to stay up and bounce off hippos, crocodiles and zebras in this free distance game in your browser.",
+  "seoTitle": "Savanna Launch: Free Cannon Distance Game",
+  "description": "Savanna Launch is a free online distance game: fire from a cannon, flap to stay up and bounce off hippos, zebras and crocodiles.",
   "about": "Savanna Launch is a cannon distance game set on the African plains. The cannon swings up and down: tap to lock the angle, then tap again to stop the power bar and fire your little explorer across the grass.\n\nIn the air, tap to flap your arms and stay up a little longer. Flapping uses energy, and every animal you bounce off fills it up again. Hippos, crocodiles, zebras, ostriches and snakes send you on your way, while elephants stop you with a bonk, monkeys grab you from the treetops and mud ends the run. Watch out for vultures: they can carry you off, unless you flap free or land right on their back.\n\nPlay solo to beat your best distance, or challenge a friend: three launches each on the same savanna, on one device or online.",
-  "howToPlay": "Tap once to stop the swinging cannon at the angle you want, then tap again to stop the power bar and fire. In the air, tap to flap your arms; bouncing off animals refills your energy. Elephants, monkeys and mud slow you down, and if a vulture grabs you, flap three times to break free. In a match each player has three launches and the longest total wins.",
+  "howToPlay": "The goal of Savanna Launch is to fire your explorer from a cannon as far as possible. Tap, click or press Space to stop the swinging cannon at your angle, then again to stop the power bar and fire. In the air, tap to flap your arms. Flapping uses energy, and bouncing off animals refills it.\n\nElephants, monkeys and mud can stop your journey early. A vulture can carry you off unless you flap three times to break free, or you land on its back. Play solo to beat your best distance, or challenge a friend on one device or online. In a match each player gets three launches on the same savanna, and the longest total wins.",
   "controls": [
     {
       "input": "Tap / Click / Space",
@@ -29,6 +30,14 @@
     "Caught by a vulture? Flap three times quickly to break free with a big bounce."
   ],
   "faq": [
+    {
+      "question": "How do you get the furthest distance in Savanna Launch?",
+      "answer": "Fire at about 35 to 45 degrees with a nearly full power bar. Flap when you begin to fall, and chain bounces off hippos, zebras and ostriches to keep your energy up."
+    },
+    {
+      "question": "Which animals help you in Savanna Launch?",
+      "answer": "Hippos, crocodiles, zebras, ostriches and snakes send you onward. Elephants and monkeys stop you, and vultures can carry you off unless you break free or land on their back."
+    },
     {
       "question": "Is Savanna Launch free to play?",
       "answer": "Yes. It is completely free and runs in your browser: no download or sign-up needed."
